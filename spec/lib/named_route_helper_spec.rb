@@ -140,7 +140,7 @@ describe "ResourcesController::NamedRouteHelper" do
     expect(c_parent_post.resource_path).to eq('/forums/1/posts/2/tags/3')
   end
 
-  it "should preserve eql? semantics when filtering enclosing_collection_resources" do
+  it "should filter enclosing resources by eql? and preserve the order of the remaining parents" do
     fresh_class = Class.new(ApplicationController) do
       resources_controller_for :tags
     end
@@ -172,6 +172,12 @@ describe "ResourcesController::NamedRouteHelper" do
     # `enclosing_resources_path` (forum_posts_path) has required_args == 1;
     # passing 1 arg filters out only `second` (eql?), leaving `first` intact.
     expect(ctrl.enclosing_resources_path(99)).to eq('/forums/1/posts.99')
+
+    ctrl.send(:add_enclosing_resource, eq_only.new('3'), :name => 'comment')
+    # Two explicit args trigger filtering for forum_post_comments_path. The
+    # forum and post must reach the concrete helper in outer-to-inner order.
+    expect(ctrl).to receive(:forum_post_comments_path).with(equal(first), equal(second), 98, 99)
+    ctrl.enclosing_resources_path(98, 99)
   end
 
   it "should reuse class-level plural_route_name and still honor route_name overrides" do

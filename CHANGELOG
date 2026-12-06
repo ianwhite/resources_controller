@@ -1,3 +1,9 @@
+= 5.1.2
+  * reduce allocations when trimming nested request paths and checking symbols for named route helpers
+  * simplify route argument assembly and nesting segment parsing; add regression coverage for
+    enclosing resource order and repeated multibyte segments
+  * add benchmark/routing.rb to compare helper timings and allocations on Ruby 4.0.10
+
 = 5.1.1
   * follow-up non-invasive performance optimizations across path introspection, resource services,
     specifications, named route helpers, and controller helpers:
