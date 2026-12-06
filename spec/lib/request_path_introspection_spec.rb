@@ -141,6 +141,14 @@ module RequestPathIntrospectionSpec
         expect(@controller.send(:nesting_request_path)).to eq('/x/a')
       end
 
+      it "preserves the input when trimming an adjacent multibyte collection id" do
+        allow(@controller).to receive(:current_segment).and_return('café')
+        path = '/日本語/café/café.json'.freeze
+        prefix = @controller.send(:remove_current_segment, path)
+        expect(prefix << '/other').to eq('/日本語/other')
+        expect(path).to eq('/日本語/café/café.json')
+      end
+
       it "should return a fresh mutable string from remove_current_segment on no-match and byte-0 match" do
         unmatched = +'/other/1'
         res_unmatched = @controller.send(:remove_current_segment, unmatched)

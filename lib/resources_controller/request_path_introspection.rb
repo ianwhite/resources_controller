@@ -60,28 +60,24 @@ module ResourcesController
   private
     # Removes the current resource segment, and everything after it, from the path,
     # e.g. '/users/1/forums/2' => '/users/1'.
-    #
-    # Uses direct byte-indexed substring search rather than compiling a lookahead
-    # Regexp per request, so the segment is matched literally with minimal allocations.
     def remove_current_segment(path)
       needle = "/#{current_segment}"
       last = path.byterindex(needle)
       return path.dup unless last
 
+      prefix = path.byteslice(0, last)
+      return prefix if prefix.empty?
+
       singleton = respond_to?(:resource_specification) && resource_specification.singleton?
       if needle.byteindex('/', 1)
-        char_last = path.rindex(needle)
-        start = char_last - needle.length + (singleton ? 1 : 0)
-        return path[0, path.index(needle, start > 0 ? start : 0)]
+        # Multi-part segments can overlap; use character offsets to keep UTF-8 intact.
+        start = prefix.length - needle.length + (singleton ? 1 : 0)
+        return path[0, path.index(needle, [start, 0].max)]
       end
 
-      idx = if singleton
-        last
-      else
-        len = needle.bytesize
-        last >= len && path.byteslice(last - len, len) == needle ? last - len : last
-      end
-      path.byteslice(0, idx)
+      # A collection id can itself equal the current segment.
+      prefix.delete_suffix!(needle) unless singleton
+      prefix
     end
     
     def current_segment
@@ -100,16 +96,10 @@ module ResourcesController
       key_segments = keys.map {|k| segment_for_key(k)}
       path_segments = path.delete_prefix('/').split('/')
       segments = []
-      i = 0
-      while i < path_segments.length
-        segment = path_segments[i]
-        if key_segments.include?(segment)
-          segments << {:segment => segment, :singleton => false}
-          i += 2 # swallow following :id
-        else
-          segments << {:segment => segment, :singleton => true}
-          i += 1
-        end
+      while (segment = path_segments.shift)
+        singleton = !key_segments.include?(segment)
+        segments << {:segment => segment, :singleton => singleton}
+        path_segments.shift unless singleton # swallow following :id
       end
       segments
     end

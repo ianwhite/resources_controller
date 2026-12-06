@@ -54,7 +54,7 @@ module ResourcesController
     # return true if the passed method (e.g. 'resources_path') corresponds to a defined
     # named route helper method (checked via respond_to? without querying named_routes)
     def resource_named_route_helper_method?(resource_method, raise_error = false)
-      method_str = resource_method.to_s
+      method_str = resource_method.is_a?(Symbol) ? resource_method.name : resource_method.to_s
       return false unless method_str.end_with?('_path', '_url')
 
       if method_str.include?('enclosing_resource')
@@ -179,22 +179,12 @@ generated name_prefix is '#{name_prefix}'
             encl = enclosing_collection_resources
             if args.size >= #{required_args} && !encl.empty?
               target = enclosing_resource
-              encl = if encl.size == 1 && encl[0].eql?(target)
-                nil
-              else
-                encl.reject { |r| r.eql?(target) }
-              end
+              encl.reverse_each { |r| args.unshift(r) unless r.eql?(target) }
+            else
+              args.unshift(*encl) unless encl.empty?
             end
             args << options if options && !options.empty?
-            if encl.nil? || encl.empty?
-              args.empty? ? #{route_method} : #{route_method}(*args)
-            elsif args.empty?
-              #{route_method}(*encl)
-            elsif encl.size == 1
-              #{route_method}(encl[0], *args)
-            else
-              #{route_method}(*encl, *args)
-            end
+            #{route_method}(*args)
           end
         end_eval
 
@@ -208,15 +198,8 @@ generated name_prefix is '#{name_prefix}'
             encl = enclosing_collection_resources
             #{"args.unshift(resource) if encl.size + args.size < #{required_args}" if required_args > 0}
             args << options if options && !options.empty?
-            if encl.empty?
-              args.empty? ? #{route_method} : #{route_method}(*args)
-            elsif args.empty?
-              #{route_method}(*encl)
-            elsif encl.size == 1
-              #{route_method}(encl[0], *args)
-            else
-              #{route_method}(*encl, *args)
-            end
+            args.unshift(*encl) unless encl.empty?
+            #{route_method}(*args)
           end
         end_eval
       end
